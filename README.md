@@ -1,117 +1,79 @@
-<div align="center">
-
-<img src="./assets/hero.svg" width="100%" alt="Terminal: Aditya Trivedi, compiler engineer on the ARM LLVM team at Qualcomm, Hyderabad" />
-
-<br>
-
-[![LinkedIn](https://img.shields.io/badge/LinkedIn-0A66C2?style=flat-square&logo=linkedin&logoColor=white)](https://www.linkedin.com/in/aditya-trivedi-a30b70259/)
-[![Portfolio](https://img.shields.io/badge/Portfolio-111111?style=flat-square&logo=vercel&logoColor=white)](https://portfolio-adit-six.vercel.app)
-[![GSoC Blog](https://img.shields.io/badge/GSoC_'25_Blog-4285F4?style=flat-square&logo=google&logoColor=white)](https://gsoc-blogs-5vgw.vercel.app)
-
-</div>
-
-<br>
-
-I write compiler code for ARM at Qualcomm. Most days that means staring at a loop, then at its assembly, until I know why they disagree about how fast it should be.
-
-Lately: SVE and SME for ML workloads, plus small fixes upstream in LLVM and MLIR.
-
-<br>
-
-## What I work on
-
-- **AArch64 and vectorization.** NEON, SVE, SME. Backend folds and loop vectorizer fixes. I read IR and assembly until one of us blinks.
-- **MLIR and Triton.** I contribute to [cpu-mlir](https://github.com/qualcomm/cpu-mlir), Qualcomm's open-source Triton and PyTorch compiler for Arm, including SME and SVE matmul.
-- **OpenMP and Flang.** Lowering fixes in Flang, and Google Summer of Code '25 with [LFortran](https://github.com/lfortran/lfortran): OpenMP 6.0 and GPU offload.
-- **HPC research.** Four papers on parallel graph algorithms (ICPP '26, Euromicro PDP '25, two at the HiPC student symposium).
-
-<br>
-
-## Upstream, in `llvm-project`
-
-[10+ merged patches](https://github.com/llvm/llvm-project/pulls?q=is%3Apr+author%3Aadit4443ya+is%3Amerged).
-
-| Area | What I fixed |
-|---|---|
-| AArch64 | Fold `cmpne` of a predicated non-zero splat into an `AND` |
-| LoopVectorize | Expand entry-block SCEVs in `SafeUDivMode` |
-| MLIR Vector | Keep scalable mask dims in `FlattenMultiReduction` |
-| Flang / OpenMP | `LINEAR` steps, `ALLOCATABLE` iteration variables, common blocks; `StackArrays` and `omp.loop_nest` |
-| ClangIR | `rdtsc` builtin |
-| In review | MLIR SCF parallel-loop fusion: check WAW and unknown effects before fusing |
-
-<br>
-
-## `aditya.hpp`
-
-```cpp
-struct Aditya {
-    std::string_view role  = "Compiler Engineer, ARM LLVM @ Qualcomm";
-    std::string_view based = "Hyderabad, IN";
-    std::array<std::string_view, 8> stack = {
-        "C++", "LLVM", "AArch64", "SVE/SME",
-        "MLIR", "Triton", "OpenMP", "Fortran"};
-    int  llvm_prs_merged   = 10;     // reviewers did the hard part
-    int  papers            = 4;      // parallel graph algorithms
-    bool vectorized        = false;  // see below
-};
+```text
+ADITYA(1)                 Compiler Engineer's Manual                 ADITYA(1)
 ```
 
-<br>
+### NAME
 
-## Optimization remarks
+**aditya** — asks loops why they didn't vectorize
 
-```console
-$ clang++ -O3 -Rpass-missed='.*' aditya.cpp
-aditya.cpp:4:5:  remark: 'congratulate' not inlined: asked "what was the baseline?" first
-aditya.cpp:9:3:  remark: SME streaming mode entered 2772 times: hoisted packing out of the k-loop, now 144
-aditya.cpp:15:1: remark: claim "it's memory-bound" not hoisted: no roofline drawn yet
-aditya.cpp:18:7: remark: call to 'printf' not removed: still my favourite debugger
-aditya.cpp:21:1: remark: Fortran kernel not replaced: still fast since 1957
-aditya.cpp:23:1: warning: opinions on phase ordering have no users [-Wunused]
-1 warning generated.
-```
-
-<br>
-
-## Hot takes (mild, defensible)
-
-- `-O3` is a flag, not a personality.
-- Read the assembly before you write the blog post.
-- A speedup without variance is a vibe. Report the median, mention the drift.
-- A fix without a test is a rumour.
-
-<br>
-
-## `git log --oneline` of a normal week
+### SYNOPSIS
 
 ```text
-a03e9f2  test: add the case the reviewer will ask about anyway
-b2a6f88  fix: it was aliasing (actually this time)
-9e07d31  revert: it was not aliasing
-4f1c2ab  perf: 6% faster on the benchmark, 0% on everything else
+aditya [-O3] [-mattr=+sve,+sme] [--correct | --faster] file.{ll,mlir,f90}
 ```
 
-<br>
+### DESCRIPTION
 
-## Contribution graph
+Compiler engineer on the Arm LLVM team at Qualcomm, Hyderabad. Most days that means staring at a loop, then at its assembly, until I know why they disagree about how fast it should be.
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/adit4443ya/adit4443ya/output/github-contribution-grid-snake-dark.svg" />
-  <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/adit4443ya/adit4443ya/output/github-contribution-grid-snake.svg" />
-  <img alt="Snake eating my GitHub contribution graph" src="https://raw.githubusercontent.com/adit4443ya/adit4443ya/output/github-contribution-grid-snake.svg" width="100%" />
-</picture>
+The loops are mostly ML and HPC code on AArch64 (NEON, SVE, SME), and the path runs from Triton and MLIR down to the backend. Upstream, I mostly fix things that were broken. In cpu-mlir, I mostly make things faster.
 
-<br>
+### FILES
 
-## Say hi
+<dl>
+<dt><code>llvm-project/flang/</code></dt>
+<dd>OpenMP <code>LINEAR</code>: privatizers, steps, allocatables, common blocks. USE-renamed arrays. <code>StackArrays</code> inside <code>omp.loop_nest</code>.</dd>
+<dt><code>llvm-project/mlir/</code></dt>
+<dd>Vector: keep scalable mask dims in <code>FlattenMultiReduction</code>. SCF: write-after-write checks before fusing parallel loops <i>(in review)</i>.</dd>
+<dt><code>llvm-project/llvm/</code></dt>
+<dd>LoopVectorize: SCEV expansion in <code>SafeUDivMode</code>. AArch64: fold <code>cmpne</code> of a predicated non-zero splat into an <code>AND</code>.</dd>
+<dt><code>llvm-project/clang/</code></dt>
+<dd>ClangIR: the <code>rdtsc</code> builtin.</dd>
+<dt><code>cpu-mlir/</code></dt>
+<dd>Triton and PyTorch on Arm CPUs. SME transposes through a ZA tile, vectorized softmax, linear and other activations, outlining SME matmul in separate streaming function, handled vectorization of SVE matmul, all with measured improvements.</dd>
+</dl>
 
-Talk to me about vectorizers, AArch64 codegen, OpenMP, or a benchmark you don't quite trust. [LinkedIn](https://www.linkedin.com/in/aditya-trivedi-a30b70259/) works best.
+All of it: [llvm-project](https://github.com/llvm/llvm-project/pulls?q=is%3Apr+author%3Aadit4443ya) · [cpu-mlir](https://github.com/qualcomm/cpu-mlir/pulls?q=is%3Apr+author%3Aadit4443ya)
 
-<br>
+### OPTIONS
 
-<div align="center">
+<dl>
+<dt><code>-O3</code></dt>
+<dd>On by default. A speedup comes with a median and its variance, or it doesn't come.</dd>
+<dt><code>-verify-each</code></dt>
+<dd>Every fix ships with the test the reviewer was going to ask for.</dd>
+<dt><code>-Rpass-missed=loop-vectorize</code></dt>
+<dd>Where most mornings start.</dd>
+<dt><code>-fno-fast-math</code></dt>
+<dd>Applies to claims as well as floats.</dd>
+</dl>
 
-*measure twice, optimize once.*
+### HISTORY
 
-</div>
+<dl>
+<dt>now</dt>
+<dd>Arm LLVM team, Qualcomm.</dd>
+<dt>2025</dt>
+<dd>Google Summer of Code with <a href="https://github.com/lfortran/lfortran">LFortran</a>: OpenMP worksharing, tasks and teams, then target offload through the C backend.</dd>
+<dt>IIT Jodhpur</dt>
+<dd>B.Tech CSE '26. Research on parallel graph algorithms, published at ICPP '26 and Euromicro PDP '25.</dd>
+</dl>
+
+### BUGS IN ME
+
+- Self confidence is sometimes taken as ego by others. (not my fault though)
+- Optimistic in anything that is worth my time.
+- Needs flexibility in work-hours with periodical trips, otherwise machine crashes.
+- Being dependable.(iykyk)
+
+### REPORTING BUGS
+
+Vectorizers, AArch64 codegen, OpenMP, or a benchmark you don't quite trust: [LinkedIn](https://www.linkedin.com/in/aditya-trivedi-a30b70259/) works best. Reproducers welcome.
+
+### SEE ALSO
+
+[**llvm-patches**(1)](https://github.com/llvm/llvm-project/pulls?q=is%3Apr+author%3Aadit4443ya), [**cpu-mlir**(1)](https://github.com/qualcomm/cpu-mlir), [**gsoc-blog**(7)](https://gsoc-blogs-5vgw.vercel.app), [**portfolio**(7)](https://portfolio-adit-six.vercel.app), [**linkedin**(1)](https://www.linkedin.com/in/aditya-trivedi-a30b70259/)
+
+```text
+aditya 2026.12           measure twice, optimize once                ADITYA(1)
+```

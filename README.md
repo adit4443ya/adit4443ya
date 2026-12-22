@@ -14,17 +14,31 @@
 
 I write compiler code for ARM at Qualcomm. Most days that means staring at a loop, then at its assembly, until I know why they disagree about how fast it should be.
 
-Lately: making ML code fast on SVE and SME, and sending small fixes upstream to LLVM and MLIR.
+Lately: SVE and SME for ML workloads, plus small fixes upstream in LLVM and MLIR.
 
 <br>
 
 ## What I work on
 
-- **LLVM backends: AArch64.** I read IR and assembly until one of us blinks. NEON, SVE, SME. I have commit access now, which mostly means new ways to be wrong in public.
-- **MLIR, Triton and ClangIR.** I lower things one dialect at a time, upstream and in public, with reviewers. At work that's [cpu-mlir](https://github.com/qualcomm/cpu-mlir), Qualcomm's open-source Triton and PyTorch compiler for Arm. GPT-2 runs through it end to end, which surprised everyone, GPT-2 included.
-- **OpenMP, MPI and GPU offload.** Teaching N cores to argue productively. In Google Summer of Code '25 I built OpenMP 6.0 infrastructure and GPU offloading for [LFortran](https://github.com/lfortran/lfortran).
-- **HPC research.** Parallel graph algorithms, four publications. Graphs are matrices in denial, but BIG data indeed.
-- **Fortran.** Older than my dependencies, faster than my opinions.
+- **AArch64 and vectorization.** NEON, SVE, SME. Backend folds and loop vectorizer fixes. I read IR and assembly until one of us blinks.
+- **MLIR and Triton.** I contribute to [cpu-mlir](https://github.com/qualcomm/cpu-mlir), Qualcomm's open-source Triton and PyTorch compiler for Arm, including SME and SVE matmul.
+- **OpenMP and Flang.** Lowering fixes in Flang, and Google Summer of Code '25 with [LFortran](https://github.com/lfortran/lfortran): OpenMP 6.0 and GPU offload.
+- **HPC research.** Four papers on parallel graph algorithms (ICPP '26, Euromicro PDP '25, two at the HiPC student symposium).
+
+<br>
+
+## Upstream, in `llvm-project`
+
+[10+ merged patches](https://github.com/llvm/llvm-project/pulls?q=is%3Apr+author%3Aadit4443ya+is%3Amerged).
+
+| Area | What I fixed |
+|---|---|
+| AArch64 | Fold `cmpne` of a predicated non-zero splat into an `AND` |
+| LoopVectorize | Expand entry-block SCEVs in `SafeUDivMode` |
+| MLIR Vector | Keep scalable mask dims in `FlattenMultiReduction` |
+| Flang / OpenMP | `LINEAR` steps, `ALLOCATABLE` iteration variables, common blocks; `StackArrays` and `omp.loop_nest` |
+| ClangIR | `rdtsc` builtin |
+| In review | MLIR SCF parallel-loop fusion: check WAW and unknown effects before fusing |
 
 <br>
 
@@ -34,27 +48,14 @@ Lately: making ML code fast on SVE and SME, and sending small fixes upstream to 
 struct Aditya {
     std::string_view role  = "Compiler Engineer, ARM LLVM @ Qualcomm";
     std::string_view based = "Hyderabad, IN";
-    std::array<std::string_view, 9> stack = {
-        "C++", "LLVM", "MLIR", "Triton", "ClangIR",
-        "AArch64", "SVE/SME", "OpenMP", "Fortran"};
-    std::string_view gsoc  = "LFortran '25: OpenMP 6.0 + GPU offload";
+    std::array<std::string_view, 8> stack = {
+        "C++", "LLVM", "AArch64", "SVE/SME",
+        "MLIR", "Triton", "OpenMP", "Fortran"};
+    int  llvm_prs_merged   = 10;     // reviewers did the hard part
     int  papers            = 4;      // parallel graph algorithms
-    bool commit_access     = true;   // new ways to be wrong in public
-    bool vectorized        = false;  // there's an if-condition in here somewhere
+    bool vectorized        = false;  // see below
 };
 ```
-
-<sub>It compiles. I checked. Occupational hazard.</sub>
-
-<br>
-
-## Where my loops go
-
-<div align="center">
-
-<img src="./assets/pipeline.svg" width="100%" alt="Animated compiler pass pipeline: a loop travels from clang to regalloc and bails out of LoopVectorize because of an if-condition" />
-
-</div>
 
 <br>
 
@@ -63,9 +64,7 @@ struct Aditya {
 ```console
 $ clang++ -O3 -Rpass-missed='.*' aditya.cpp
 aditya.cpp:4:5:  remark: 'congratulate' not inlined: asked "what was the baseline?" first
-aditya.cpp:9:3:  remark: loop not vectorized: there was an if-condition. there is always an if-condition
-aditya.cpp:10:3: remark: loop vectorized one lane at a time: fixed. 177x faster on one shape. the loop is not proud
-aditya.cpp:12:3: remark: loop not vectorized: -fsanitize=address was on (yes, I filed that issue)
+aditya.cpp:9:3:  remark: SME streaming mode entered 2772 times: hoisted packing out of the k-loop, now 144
 aditya.cpp:15:1: remark: claim "it's memory-bound" not hoisted: no roofline drawn yet
 aditya.cpp:18:7: remark: call to 'printf' not removed: still my favourite debugger
 aditya.cpp:21:1: remark: Fortran kernel not replaced: still fast since 1957
@@ -78,39 +77,19 @@ aditya.cpp:23:1: warning: opinions on phase ordering have no users [-Wunused]
 ## Hot takes (mild, defensible)
 
 - `-O3` is a flag, not a personality.
-- A speedup without variance is a vibe. Report the median, mention the drift.
 - Read the assembly before you write the blog post.
-- `restrict` fixes more loops than anyone wants to admit.
+- A speedup without variance is a vibe. Report the median, mention the drift.
 - A fix without a test is a rumour.
-- Fortran isn't legacy. It's load-bearing.
 
 <br>
 
 ## `git log --oneline` of a normal week
 
 ```text
-4f1c2ab  fix: loop vectorizes now (it was the if-condition)
-9e07d31  revert: it was not the if-condition
-b2a6f88  fix: it was aliasing
-c71d0e4  perf: 6% faster on the benchmark, 0% on everything else
-a03e9f2  test: add the case reviewers will ask about anyway
-e58b7c1  docs: explain why this pass runs before that one
-```
-
-<br>
-
-## `llvm-lit -v aditya/`
-
-```text
-PASS: aditya :: gsoc/openmp6-offload.f90
-PASS: aditya :: upstream/commit-access.test
-PASS: aditya :: cpu-mlir/gpt2-end-to-end.mlir
-PASS: aditya :: benchmarks/report-the-median.test
-XFAIL: aditya :: weekends/no-benchmarks.test
-UNSUPPORTED: aditya :: loops/vectorize-despite-if-condition.ll
-
-Testing Time: 1 career
-  Passed: 4   Expected Failures: 1   Unsupported: 1
+a03e9f2  test: add the case the reviewer will ask about anyway
+b2a6f88  fix: it was aliasing (actually this time)
+9e07d31  revert: it was not aliasing
+4f1c2ab  perf: 6% faster on the benchmark, 0% on everything else
 ```
 
 <br>
